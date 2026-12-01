@@ -56,6 +56,28 @@ describe('/profile', () => {
       .expect('status', 302)
   })
 
+  it('GET user profile renders a code-like username literally instead of evaluating it', () => {
+    const form = frisby.formData()
+    form.append('username', '#{7*7}')
+
+    return frisby.post(`${URL}/profile`, {
+      // @ts-expect-error FIXME form.getHeaders() is not found
+      headers: { 'Content-Type': form.getHeaders()['content-type'], Cookie: authHeader.Cookie },
+      body: form,
+      redirect: 'manual'
+    })
+      .expect('status', 302)
+      .then(() => {
+        return frisby.get(`${URL}/profile`, { headers: authHeader })
+          .expect('status', 200)
+          .expect('header', 'content-type', /text\/html/)
+          .expect('bodyContains', '#{7*7}')
+          .then(({ body }) => {
+            expect(body).not.toMatch(/>\s*49\s*</)
+          })
+      })
+  })
+
   xit('POST update username is forbidden for unauthenticated user', () => { // FIXME runs into "socket hang up"
     const form = frisby.formData()
     form.append('username', 'Localhorst')
